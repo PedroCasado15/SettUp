@@ -273,6 +273,16 @@ fn write_reg_value(entry: &RegEntrySpec, value: &SavedRegValue) -> Result<(), St
         SavedRegValue::Sz(v) => key
             .set_value(entry.name, v)
             .map_err(|e| format!("Erro ao gravar '{}': {}", entry.name, e)),
+        SavedRegValue::Binary(bytes) => {
+            use winreg::enums::RegType;
+            use winreg::RegValue;
+            let raw = RegValue {
+                bytes: bytes.clone().into(),
+                vtype: RegType::REG_BINARY,
+            };
+            key.set_raw_value(entry.name, &raw)
+                .map_err(|e| format!("Erro ao gravar '{}': {}", entry.name, e))
+        }
     }
 }
 
@@ -436,8 +446,7 @@ pub fn restore_all_tweaks() -> Result<Vec<TweakItem>, String> {
     }
 }
 
-#[tauri::command]
-pub fn apply_recommended_profile() -> Result<ProfileApplyResult, String> {
+pub fn apply_recommended_profile_blocking() -> Result<ProfileApplyResult, String> {
     #[cfg(target_os = "windows")]
     {
         let (is_laptop, _, _) = crate::commands::system::get_power_status();
@@ -455,7 +464,7 @@ pub fn apply_recommended_profile() -> Result<ProfileApplyResult, String> {
             }
         }
 
-        let plans = list_power_plans().unwrap_or_default();
+        let plans = list_power_plans_blocking().unwrap_or_default();
         let current_plan = plans.iter().find(|p| p.active);
         let desired_plan = if is_laptop {
             plans
@@ -518,6 +527,13 @@ pub fn apply_recommended_profile() -> Result<ProfileApplyResult, String> {
     {
         Err("Disponível apenas no Windows.".to_string())
     }
+}
+
+#[tauri::command]
+pub async fn apply_recommended_profile() -> Result<ProfileApplyResult, String> {
+    tauri::async_runtime::spawn_blocking(apply_recommended_profile_blocking)
+        .await
+        .map_err(|e| format!("Falha interna ao aplicar perfil: {}", e))?
 }
 
 fn is_valid_guid(guid: &str) -> bool {
@@ -598,8 +614,7 @@ fn run_powercfg(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
-#[tauri::command]
-pub fn list_power_plans() -> Result<Vec<PowerPlan>, String> {
+pub fn list_power_plans_blocking() -> Result<Vec<PowerPlan>, String> {
     #[cfg(target_os = "windows")]
     {
         let out = run_powercfg(&["/list"])?;
@@ -611,6 +626,13 @@ pub fn list_power_plans() -> Result<Vec<PowerPlan>, String> {
     }
 }
 
+#[tauri::command]
+pub async fn list_power_plans() -> Result<Vec<PowerPlan>, String> {
+    tauri::async_runtime::spawn_blocking(list_power_plans_blocking)
+        .await
+        .map_err(|e| format!("Falha interna ao listar planos de energia: {}", e))?
+}
+
 pub fn set_power_plan_internal(guid: &str, record_history: bool) -> Result<Vec<PowerPlan>, String> {
     let normalized = guid.trim().to_ascii_lowercase();
     if !is_valid_guid(&normalized) {
@@ -619,11 +641,11 @@ pub fn set_power_plan_internal(guid: &str, record_history: bool) -> Result<Vec<P
 
     #[cfg(target_os = "windows")]
     {
-        let previous = list_power_plans()
+        let previous = list_power_plans_blocking()
             .ok()
             .and_then(|plans| plans.into_iter().find(|p| p.active));
         run_powercfg(&["/setactive", &normalized])?;
-        let updated = list_power_plans()?;
+        let updated = list_power_plans_blocking()?;
 
         if record_history {
             let new_name = updated
@@ -651,8 +673,10 @@ pub fn set_power_plan_internal(guid: &str, record_history: bool) -> Result<Vec<P
 }
 
 #[tauri::command]
-pub fn set_power_plan(guid: String) -> Result<Vec<PowerPlan>, String> {
-    set_power_plan_internal(&guid, true)
+pub async fn set_power_plan(guid: String) -> Result<Vec<PowerPlan>, String> {
+    tauri::async_runtime::spawn_blocking(move || set_power_plan_internal(&guid, true))
+        .await
+        .map_err(|e| format!("Falha interna ao alterar plano de energia: {}", e))?
 }
 
 #[cfg(test)]

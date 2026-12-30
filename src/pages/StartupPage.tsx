@@ -159,7 +159,11 @@ export function StartupPage({
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-[#e5a93c]" />
             <span>
-              Itens marcados como <strong>Sistema (HKLM)</strong> exigem Administrador para serem alterados ou removidos.
+              Itens marcados como{" "}
+              <strong title="Registro global da máquina (HKEY_LOCAL_MACHINE)">
+                Todos os usuários
+              </strong>{" "}
+              exigem Administrador para serem alterados ou removidos.
             </span>
           </div>
           <button
@@ -205,13 +209,18 @@ export function StartupPage({
                       {item.name}
                     </span>
                     <span
+                      title={
+                        item.scope === "machine"
+                          ? "Chave técnica: HKEY_LOCAL_MACHINE (todos os usuários)"
+                          : "Chave técnica: HKEY_CURRENT_USER (somente sua conta)"
+                      }
                       className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         item.scope === "machine"
                           ? "border-[#c9384a]/35 bg-[#c9384a]/12 text-rose-200"
                           : "border-white/10 bg-white/[0.04] text-zinc-300"
                       }`}
                     >
-                      {item.scope === "machine" ? "Sistema (HKLM)" : "Usuário (HKCU)"}
+                      {item.scope === "machine" ? "Todos os usuários (Admin)" : "Somente sua conta"}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
@@ -281,7 +290,18 @@ export function StartupPage({
                   Deseja remover{" "}
                   <strong className="text-zinc-100">{orphanToRemove.name}</strong> da
                   inicialização do Windows (
-                  {orphanToRemove.scope === "machine" ? "HKLM" : "HKCU"})?
+                  <span
+                    title={
+                      orphanToRemove.scope === "machine"
+                        ? "HKEY_LOCAL_MACHINE"
+                        : "HKEY_CURRENT_USER"
+                    }
+                  >
+                    {orphanToRemove.scope === "machine"
+                      ? "Todos os usuários"
+                      : "Somente sua conta"}
+                  </span>
+                  )?
                 </p>
                 <div className="mt-2.5 rounded-lg border border-white/10 bg-black/35 px-2.5 py-2 font-mono text-[10px] text-zinc-400 break-all">
                   {orphanToRemove.resolved_path ?? orphanToRemove.command}

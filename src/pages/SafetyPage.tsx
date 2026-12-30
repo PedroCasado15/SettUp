@@ -25,6 +25,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   cleanup: "Limpeza",
   startup: "Inicialização",
   tweaks: "Ajuste",
+  personalization: "Personalização",
   power: "Energia",
   apps: "Apps",
   automation: "Automação",

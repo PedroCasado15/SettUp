@@ -436,8 +436,7 @@ fn empty_recycle_bin() -> Result<(u64, u64), String> {
     Err("Disponível apenas no Windows.".to_string())
 }
 
-#[tauri::command]
-pub fn scan_cleanup_targets() -> Result<Vec<CleanupCategory>, String> {
+pub fn scan_cleanup_targets_blocking() -> Result<Vec<CleanupCategory>, String> {
     let is_admin = crate::commands::system::check_is_admin();
     let mut results = Vec::with_capacity(TARGETS.len());
 
@@ -471,6 +470,13 @@ pub fn scan_cleanup_targets() -> Result<Vec<CleanupCategory>, String> {
     }
 
     Ok(results)
+}
+
+#[tauri::command]
+pub async fn scan_cleanup_targets() -> Result<Vec<CleanupCategory>, String> {
+    tauri::async_runtime::spawn_blocking(scan_cleanup_targets_blocking)
+        .await
+        .map_err(|e| format!("Falha interna ao analisar limpeza: {}", e))?
 }
 
 pub fn run_cleanup_internal(
@@ -569,12 +575,13 @@ pub fn run_cleanup_internal(
 }
 
 #[tauri::command]
-pub fn run_cleanup(category_ids: Vec<String>) -> Result<CleanupReport, String> {
-    run_cleanup_internal(&category_ids, true)
+pub async fn run_cleanup(category_ids: Vec<String>) -> Result<CleanupReport, String> {
+    tauri::async_runtime::spawn_blocking(move || run_cleanup_internal(&category_ids, true))
+        .await
+        .map_err(|e| format!("Falha interna ao executar limpeza: {}", e))?
 }
 
-#[tauri::command]
-pub fn scan_old_files(request: OldFileScanRequest) -> Result<OldFileScanResult, String> {
+fn scan_old_files_blocking(request: OldFileScanRequest) -> Result<OldFileScanResult, String> {
     let requested_folders: Vec<String> = if request.folders.is_empty() {
         vec!["downloads".to_string()]
     } else {
@@ -683,7 +690,13 @@ pub fn scan_old_files(request: OldFileScanRequest) -> Result<OldFileScanResult, 
 }
 
 #[tauri::command]
-pub fn move_files_to_trash(paths: Vec<String>) -> Result<TrashFilesReport, String> {
+pub async fn scan_old_files(request: OldFileScanRequest) -> Result<OldFileScanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || scan_old_files_blocking(request))
+        .await
+        .map_err(|e| format!("Falha interna ao buscar arquivos antigos: {}", e))?
+}
+
+fn move_files_to_trash_blocking(paths: Vec<String>) -> Result<TrashFilesReport, String> {
     if paths.is_empty() {
         return Ok(TrashFilesReport {
             moved_count: 0,
@@ -749,6 +762,13 @@ pub fn move_files_to_trash(paths: Vec<String>) -> Result<TrashFilesReport, Strin
         freed_bytes,
         failed,
     })
+}
+
+#[tauri::command]
+pub async fn move_files_to_trash(paths: Vec<String>) -> Result<TrashFilesReport, String> {
+    tauri::async_runtime::spawn_blocking(move || move_files_to_trash_blocking(paths))
+        .await
+        .map_err(|e| format!("Falha interna ao mover para a Lixeira: {}", e))?
 }
 
 #[tauri::command]

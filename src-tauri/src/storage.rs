@@ -25,6 +25,7 @@ pub struct HistoryEntry {
 pub enum SavedRegValue {
     Dword(u32),
     Sz(String),
+    Binary(Vec<u8>),
 }
 
 pub fn data_dir() -> Result<PathBuf, String> {

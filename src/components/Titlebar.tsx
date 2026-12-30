@@ -1,13 +1,28 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, X, ShieldCheck, ShieldAlert } from "lucide-react";
+import {
+  Minus,
+  Square,
+  X,
+  ShieldCheck,
+  ShieldAlert,
+  Search,
+  HelpCircle,
+} from "lucide-react";
 import settupIcon from "../assets/settup-icon.png";
 
 interface TitlebarProps {
   isAdmin: boolean;
   onRelaunchAdmin: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenOnboarding: () => void;
 }
 
-export function Titlebar({ isAdmin, onRelaunchAdmin }: TitlebarProps) {
+export function Titlebar({
+  isAdmin,
+  onRelaunchAdmin,
+  onOpenCommandPalette,
+  onOpenOnboarding,
+}: TitlebarProps) {
   const handleMinimize = () => {
     void getCurrentWindow().minimize();
   };
@@ -51,8 +66,32 @@ export function Titlebar({ isAdmin, onRelaunchAdmin }: TitlebarProps) {
         </div>
       </div>
 
-      {/* Status Admin + Controles da janela */}
+      {/* Status Admin + Busca Rápida + Ajuda + Controles da janela */}
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="sett-btn hidden sm:inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-300 hover:border-[#e5a93c]/40 hover:text-white cursor-pointer"
+          aria-label="Abrir busca rápida (Ctrl+K)"
+          title="Buscar páginas, ajustes e ações (Ctrl+K)"
+        >
+          <Search className="h-3 w-3 text-[#e5a93c]" />
+          <span>Buscar</span>
+          <kbd className="rounded bg-white/10 px-1 py-0.2 font-mono text-[9px] text-zinc-400">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenOnboarding}
+          className="sett-btn flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-300 hover:border-[#e5a93c]/40 hover:text-[#f7d288] cursor-pointer"
+          aria-label="Abrir guia rápido de ajuda"
+          title="Guia rápido do SettUp"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+        </button>
+
         {isAdmin ? (
           <div className="flex items-center gap-1.5 rounded-full border border-[#e5a93c]/35 bg-[#e5a93c]/14 px-2.5 py-1 text-[11px] font-medium text-[#f2c66d] shadow-[0_0_10px_rgba(229,169,60,0.15)]">
             <ShieldCheck className="h-3.5 w-3.5" />

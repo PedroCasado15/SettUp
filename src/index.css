@@ -1,16 +1,50 @@
 @import "tailwindcss";
 
-:root {
+:root,
+html[data-theme="sett"] {
   color-scheme: dark;
   --gold: #e5a93c;
   --gold-hover: #f2bd57;
   --gold-soft: rgba(229, 169, 60, 0.14);
   --crimson: #c9384a;
   --crimson-soft: rgba(201, 56, 74, 0.16);
+  --accent: #e5a93c;
+  --accent-secondary: #c9384a;
+  --glow-a: rgba(229, 169, 60, 0.13);
+  --glow-b: rgba(201, 56, 74, 0.13);
+  --glow-ambient-a: rgba(229, 169, 60, 0.07);
+  --glow-ambient-b: rgba(201, 56, 74, 0.07);
   --safe: #22c55e;
   --surface: rgba(13, 13, 18, 0.72);
   --surface-elevated: rgba(24, 24, 33, 0.62);
   --border-subtle: rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="crimson"] {
+  --accent: #e04a5c;
+  --accent-secondary: #e5a93c;
+  --glow-a: rgba(201, 56, 74, 0.17);
+  --glow-b: rgba(229, 169, 60, 0.1);
+  --glow-ambient-a: rgba(201, 56, 74, 0.09);
+  --glow-ambient-b: rgba(229, 169, 60, 0.06);
+}
+
+html[data-theme="emerald"] {
+  --accent: #10b981;
+  --accent-secondary: #0ea5e9;
+  --glow-a: rgba(16, 185, 129, 0.15);
+  --glow-b: rgba(14, 165, 233, 0.12);
+  --glow-ambient-a: rgba(16, 185, 129, 0.08);
+  --glow-ambient-b: rgba(14, 165, 233, 0.07);
+}
+
+html[data-theme="obsidian"] {
+  --accent: #cbd5e1;
+  --accent-secondary: #64748b;
+  --glow-a: rgba(148, 163, 184, 0.1);
+  --glow-b: rgba(71, 85, 105, 0.11);
+  --glow-ambient-a: rgba(148, 163, 184, 0.05);
+  --glow-ambient-b: rgba(71, 85, 105, 0.06);
 }
 
 @layer base {
@@ -38,8 +72,8 @@
 .sett-shell {
   position: relative;
   background:
-    radial-gradient(circle at 12% 0%, rgba(229, 169, 60, 0.13), transparent 44%),
-    radial-gradient(circle at 96% 100%, rgba(201, 56, 74, 0.13), transparent 42%),
+    radial-gradient(circle at 12% 0%, var(--glow-a), transparent 44%),
+    radial-gradient(circle at 96% 100%, var(--glow-b), transparent 42%),
     rgba(10, 10, 15, 0.8);
 }
 
@@ -49,8 +83,8 @@
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(circle at 22% 18%, rgba(229, 169, 60, 0.07), transparent 36%),
-    radial-gradient(circle at 78% 76%, rgba(201, 56, 74, 0.07), transparent 36%);
+    radial-gradient(circle at 22% 18%, var(--glow-ambient-a), transparent 36%),
+    radial-gradient(circle at 78% 76%, var(--glow-ambient-b), transparent 36%);
   animation: ambient-drift 20s ease-in-out infinite alternate;
 }
 
@@ -83,22 +117,22 @@
 }
 
 .sett-panel-hover:hover {
-  border-color: rgba(229, 169, 60, 0.34);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
   background: rgba(26, 26, 36, 0.72);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(247, 210, 136, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 10px 26px rgba(0, 0, 0, 0.28);
 }
 
 .sett-hero-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(229, 169, 60, 0.34);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
   background:
-    linear-gradient(125deg, rgba(229, 169, 60, 0.12) 0%, rgba(20, 20, 28, 0.72) 52%, rgba(201, 56, 74, 0.12) 100%);
+    linear-gradient(125deg, var(--glow-a) 0%, rgba(20, 20, 28, 0.72) 52%, var(--glow-b) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(247, 210, 136, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
@@ -115,7 +149,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(247, 210, 136, 0.22),
+    rgba(255, 255, 255, 0.18),
     transparent
   );
   animation: shimmer-sweep 4.8s ease-in-out infinite;
@@ -160,7 +194,7 @@
 }
 
 .sett-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(229, 169, 60, 0.45);
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 @keyframes toast-in {

@@ -221,6 +221,287 @@ export interface AutomationRunResult {
   status: AutomationStatus;
 }
 
+export interface PersonalizationItem {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  requires_explorer_restart: boolean;
+}
+
+export interface AccentPreset {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export interface PersonalizationState {
+  items: PersonalizationItem[];
+  current_accent_hex: string | null;
+  presets: AccentPreset[];
+}
+
+export interface HubToolItem {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  impact: string;
+  github_url: string;
+  installed: boolean;
+}
+
+export interface HubActionResult {
+  id: string;
+  success: boolean;
+  installed: boolean;
+  message: string;
+}
+
+export interface RainmeterSkinItem {
+  id: string;
+  name: string;
+  category: string;
+  author: string;
+  description: string;
+  badge: string;
+  source_url: string;
+  installed: boolean;
+}
+
+export interface RainmeterCatalogState {
+  rainmeter_installed: boolean;
+  skins_dir: string | null;
+  mond_installed: boolean;
+  mond_translated_ptbr: boolean;
+  skins: RainmeterSkinItem[];
+}
+
+export interface RainmeterInstalledConfig {
+  config_name: string;
+  ini_file: string;
+  pack: string;
+  label: string;
+  active: boolean;
+}
+
+export interface MondSettings {
+  language: "Portuguese" | "English" | string;
+  use_24h: boolean;
+  text_color_hex: string;
+  button_color_hex: string;
+  scale: number;
+}
+
+export interface RainmeterControlState {
+  rainmeter_installed: boolean;
+  rainmeter_running: boolean;
+  configs: RainmeterInstalledConfig[];
+  mond_installed: boolean;
+  mond_settings: MondSettings | null;
+}
+
+export interface WindhawkModItem {
+  id: string;
+  name: string;
+  category: string;
+  author: string;
+  description: string;
+  recommended: boolean;
+  web_url: string;
+  installed: boolean;
+}
+
+export interface WindhawkCatalogState {
+  windhawk_installed: boolean;
+  mods: WindhawkModItem[];
+}
+
+export interface WindhawkModSettingEntry {
+  key: string;
+  value_type: "dword" | "string" | string;
+  value: string;
+}
+
+export interface WindhawkModPreset {
+  id: string;
+  label: string;
+  description: string;
+  settings: WindhawkModSettingEntry[];
+}
+
+export interface WindhawkInstalledMod {
+  id: string;
+  name: string;
+  description: string;
+  version: string | null;
+  author: string | null;
+  enabled: boolean;
+  is_curated: boolean;
+  category: string;
+  web_url: string;
+  settings: WindhawkModSettingEntry[];
+  presets: WindhawkModPreset[];
+}
+
+export interface WindhawkControlState {
+  windhawk_installed: boolean;
+  windhawk_running: boolean;
+  version: string | null;
+  is_portable: boolean;
+  can_write_settings: boolean;
+  installed_mods: WindhawkInstalledMod[];
+}
+
+export interface RainmeterSkinVar {
+  key: string;
+  label: string;
+  kind: "color" | "number" | "text" | string;
+  value: string;
+}
+
+export interface RainmeterActivePackVars {
+  pack: string;
+  file_path: string;
+  file_label: string;
+  variables: RainmeterSkinVar[];
+}
+
+export interface HubRainmeterSummary {
+  active_skins: number;
+  total_skins: number;
+}
+
+export interface HubWindhawkSummary {
+  installed_mods: number;
+  active_mods: number;
+  version: string | null;
+}
+
+export interface TranslucentTbLiveState {
+  accent: "clear" | "acrylic" | "blur" | "opaque" | "normal" | string;
+  show_line: boolean;
+  config_path: string | null;
+}
+
+export interface NilesoftShellLiveState {
+  theme: "dark" | "light" | "modern" | "classic" | "acrylic" | string;
+  config_path: string;
+  can_reload_directly: boolean;
+}
+
+export interface SeelenUiLiveState {
+  fancy_toolbar: boolean;
+  dock_weg: boolean;
+  config_path: string | null;
+}
+
+export interface YasbLiveState {
+  config_dir: string | null;
+  has_config_yaml: boolean;
+  has_styles_css: boolean;
+}
+
+export interface HubLiveState {
+  running_ids: string[];
+  rainmeter: HubRainmeterSummary | null;
+  windhawk: HubWindhawkSummary | null;
+  translucent_tb: TranslucentTbLiveState | null;
+  nilesoft_shell: NilesoftShellLiveState | null;
+  seelen_ui: SeelenUiLiveState | null;
+  yasb: YasbLiveState | null;
+}
+
+export interface CustomWallpaperItem {
+  id: string;
+  name: string;
+  path: string;
+  kind: "video" | "image" | string;
+}
+
+export interface WallpaperConfig {
+  enabled: boolean;
+  launch_with_app: boolean;
+  source_kind: "preset" | "video" | "image" | string;
+  preset_id:
+    | "sett-arena"
+    | "aurora-borealis"
+    | "cyber-waves"
+    | "deep-starfield"
+    | "emerald-matrix"
+    | string;
+  custom_path: string | null;
+  fit_mode: "cover" | "contain" | string;
+  muted: boolean;
+  volume: number;
+  playback_rate: number;
+  pause_on_fullscreen: boolean;
+  pause_on_battery: boolean;
+  minimize_to_tray_on_close: boolean;
+  library: CustomWallpaperItem[];
+}
+
+export interface WallpaperPlaybackState {
+  paused: boolean;
+  manual_paused: boolean;
+  reason: string | null;
+}
+
+export interface WallpaperStatus {
+  config: WallpaperConfig;
+  playback: WallpaperPlaybackState;
+  raised_desktop_detected: boolean;
+  desktop_icons_hidden: boolean;
+}
+
+export interface GalleryWallpaperItem {
+  id: string;
+  title: string;
+  source: string;
+  thumb_url: string;
+  full_url: string;
+  page_url: string;
+  resolution: string;
+  width: number;
+  height: number;
+  file_size: number;
+  category: string;
+  media_kind: "image" | "video" | string;
+}
+
+export interface GallerySearchRequest {
+  source: string;
+  query: string;
+  category: string;
+  resolution: string;
+  sorting: string;
+  page: number;
+}
+
+export interface GallerySearchResult {
+  items: GalleryWallpaperItem[];
+  page: number;
+  last_page: number;
+  total: number;
+  source_label: string;
+}
+
+export interface GalleryDownloadRequest {
+  id: string;
+  title: string;
+  full_url: string;
+  target_resolution: string;
+  action: "save_only" | "apply_windows" | "add_engine";
+}
+
+export interface GalleryDownloadResult {
+  saved_path: string;
+  applied_windows: boolean;
+  added_to_library: boolean;
+  message: string;
+}
+
 export interface PowerPlan {
   guid: string;
   name: string;
@@ -306,6 +587,92 @@ export const api = {
       force,
       trigger: trigger ?? "manual",
     }),
+  getPersonalizationState: () =>
+    invoke<PersonalizationState>("get_personalization_state"),
+  applyPersonalizationItem: (id: string, enabled: boolean) =>
+    invoke<PersonalizationItem>("apply_personalization_item", { id, enabled }),
+  restoreAllPersonalization: () =>
+    invoke<PersonalizationState>("restore_all_personalization"),
+  setWindowsAccentColor: (hex: string) =>
+    invoke<PersonalizationState>("set_windows_accent_color", { hex }),
+  restartExplorer: () => invoke<string>("restart_explorer"),
+  listCustomizationHub: () => invoke<HubToolItem[]>("list_customization_hub"),
+  installHubTool: (id: string) =>
+    invoke<HubActionResult>("install_hub_tool", { id }),
+  uninstallHubTool: (id: string) =>
+    invoke<HubActionResult>("uninstall_hub_tool", { id }),
+  listRainmeterSkins: () =>
+    invoke<RainmeterCatalogState>("list_rainmeter_skins"),
+  installRainmeterSkin: (id: string) =>
+    invoke<string>("install_rainmeter_skin", { id }),
+  translateMondPtBr: () => invoke<string>("translate_mond_ptbr"),
+  launchRainmeter: () => invoke<string>("launch_rainmeter"),
+  getRainmeterControlState: () =>
+    invoke<RainmeterControlState>("get_rainmeter_control_state"),
+  toggleRainmeterSkinConfig: (
+    configName: string,
+    iniFile: string,
+    active: boolean,
+  ) =>
+    invoke<RainmeterControlState>("toggle_rainmeter_skin_config", {
+      configName,
+      iniFile,
+      active,
+    }),
+  saveMondSettings: (settings: MondSettings) =>
+    invoke<RainmeterControlState>("save_mond_settings", { settings }),
+  runRainmeterBang: (action: "refresh" | "manage" | "quit") =>
+    invoke<string>("run_rainmeter_bang", { action }),
+  listWindhawkMods: () => invoke<WindhawkCatalogState>("list_windhawk_mods"),
+  openWindhawkMod: (id: string) => invoke<string>("open_windhawk_mod", { id }),
+  launchWindhawk: () => invoke<string>("launch_windhawk"),
+  getWindhawkControlState: () =>
+    invoke<WindhawkControlState>("get_windhawk_control_state"),
+  toggleWindhawkMod: (id: string, enabled: boolean) =>
+    invoke<WindhawkControlState>("toggle_windhawk_mod", { id, enabled }),
+  saveWindhawkModSettings: (id: string, settings: WindhawkModSettingEntry[]) =>
+    invoke<WindhawkControlState>("save_windhawk_mod_settings", {
+      id,
+      settings,
+    }),
+  runWindhawkAction: (action: "open" | "restart_tray" | "safe_mode" | "exit") =>
+    invoke<string>("run_windhawk_action", { action }),
+  getActiveRainmeterPackVars: () =>
+    invoke<RainmeterActivePackVars[]>("get_active_rainmeter_pack_vars"),
+  saveRainmeterPackVars: (
+    pack: string,
+    filePath: string,
+    updates: RainmeterSkinVar[],
+  ) =>
+    invoke<RainmeterActivePackVars[]>("save_rainmeter_pack_vars", {
+      pack,
+      filePath,
+      updates,
+    }),
+  getHubLiveControls: () => invoke<HubLiveState>("get_hub_live_controls"),
+  applyTranslucentTbStyle: (accent: string, showLine: boolean) =>
+    invoke<HubLiveState>("apply_translucent_tb_style", { accent, showLine }),
+  applyNilesoftTheme: (theme: string) =>
+    invoke<HubLiveState>("apply_nilesoft_theme", { theme }),
+  applySeelenUiToggles: (fancyToolbar: boolean, dockWeg: boolean) =>
+    invoke<HubLiveState>("apply_seelen_ui_toggles", { fancyToolbar, dockWeg }),
+  runHubAppAction: (
+    appId: string,
+    action: "launch" | "open_config" | "open_styles" | "reload" | "quit",
+  ) => invoke<string>("run_hub_app_action", { appId, action }),
+  getWallpaperStatus: () => invoke<WallpaperStatus>("get_wallpaper_status"),
+  saveWallpaperConfig: (config: WallpaperConfig) =>
+    invoke<WallpaperStatus>("save_wallpaper_config", { config }),
+  toggleWallpaperPause: () =>
+    invoke<WallpaperPlaybackState>("toggle_wallpaper_pause"),
+  stopWallpaper: () => invoke<WallpaperStatus>("stop_wallpaper"),
+  pickWallpaperFile: () =>
+    invoke<CustomWallpaperItem | null>("pick_wallpaper_file"),
+  searchWallpaperGallery: (request: GallerySearchRequest) =>
+    invoke<GallerySearchResult>("search_wallpaper_gallery", { request }),
+  downloadGalleryWallpaper: (request: GalleryDownloadRequest) =>
+    invoke<GalleryDownloadResult>("download_gallery_wallpaper", { request }),
+  openWallpapersFolder: () => invoke<string>("open_wallpapers_folder"),
 };
 
 export function formatBytes(bytes: number): string {

@@ -95,7 +95,14 @@ export function TweaksPage({
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-[#f06e7e]" />
             <span>
-              Ajustes marcados com <strong>Requer Admin</strong> (como HAGS) alteram o sistema global (<code className="text-rose-200">HKLM</code>).
+              Ajustes marcados com <strong>Requer Admin</strong> (como HAGS) alteram configurações{" "}
+              <span
+                className="underline decoration-dotted underline-offset-2"
+                title="Chave técnica: HKEY_LOCAL_MACHINE (afeta todos os usuários do Windows)"
+              >
+                para todos os usuários
+              </span>
+              .
             </span>
           </div>
           <button

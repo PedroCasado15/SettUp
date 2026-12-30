@@ -269,6 +269,13 @@ pub async fn open_battery_report() -> Result<String, String> {
 }
 
 pub fn flush_dns_blocking(record_history: bool) -> Result<CommandOutputResult, String> {
+    if !crate::commands::system::check_is_admin() {
+        return Err(
+            "Limpar o cache DNS (ipconfig /flushdns) exige privilégios de Administrador no Windows 11. Reinicie o SettUp como Admin."
+                .to_string(),
+        );
+    }
+
     #[cfg(target_os = "windows")]
     {
         let mut cmd = Command::new("ipconfig");

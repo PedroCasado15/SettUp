@@ -7,6 +7,8 @@ import {
   Package,
   Activity,
   Timer,
+  Palette,
+  Image as ImageIcon,
   Laptop,
   Monitor,
   BatteryCharging,
@@ -19,6 +21,8 @@ export type TabId =
   | "cleaner"
   | "startup"
   | "tweaks"
+  | "personalization"
+  | "wallpaper"
   | "apps"
   | "health"
   | "automation"
@@ -29,6 +33,7 @@ interface SidebarProps {
   onSelect: (tab: TabId) => void;
   overview: SystemOverview | null;
   wingetUpdatesCount?: number | null;
+  wallpaperActive?: boolean;
 }
 
 const OPTIMIZATION_ITEMS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
@@ -36,6 +41,8 @@ const OPTIMIZATION_ITEMS: { id: TabId; label: string; icon: typeof LayoutDashboa
   { id: "cleaner", label: "Limpeza Segura", icon: Sparkles },
   { id: "startup", label: "Inicialização", icon: Rocket },
   { id: "tweaks", label: "Ajustes do Windows", icon: SlidersHorizontal },
+  { id: "personalization", label: "Personalização", icon: Palette },
+  { id: "wallpaper", label: "Papel de Parede", icon: ImageIcon },
 ];
 
 const TOOL_ITEMS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
@@ -50,6 +57,7 @@ export function Sidebar({
   onSelect,
   overview,
   wingetUpdatesCount,
+  wallpaperActive,
 }: SidebarProps) {
   const renderNavItem = (item: {
     id: TabId;
@@ -87,6 +95,12 @@ export function Sidebar({
           <span className="rounded-full border border-[#e5a93c]/40 bg-[#e5a93c]/18 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#f7d288]">
             {wingetUpdatesCount}
           </span>
+        )}
+        {item.id === "wallpaper" && wallpaperActive && (
+          <span
+            title="Papel de parede animado ativo"
+            className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+          />
         )}
       </button>
     );
@@ -157,7 +171,7 @@ export function Sidebar({
         </div>
         <div className="flex items-center justify-between px-1 text-[10px] text-zinc-500">
           <span>SettUp</span>
-          <span className="font-mono text-zinc-400">v1.3.0</span>
+          <span className="font-mono text-zinc-400">v2.3.0</span>
         </div>
       </div>
     </aside>

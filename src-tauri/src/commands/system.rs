@@ -92,8 +92,7 @@ pub fn get_power_status() -> (bool, Option<u8>, Option<bool>) {
     (false, None, None)
 }
 
-#[tauri::command]
-pub fn get_system_overview() -> Result<SystemOverview, String> {
+pub fn get_system_overview_blocking() -> Result<SystemOverview, String> {
     let mut sys = System::new_all()
         .map_err(|e| format!("Falha ao coletar informações do sistema: {}", e))?;
     std::thread::sleep(Duration::from_millis(160));
@@ -143,6 +142,13 @@ pub fn get_system_overview() -> Result<SystemOverview, String> {
         ram_used_bytes: sys.used_memory(),
         disks,
     })
+}
+
+#[tauri::command]
+pub async fn get_system_overview() -> Result<SystemOverview, String> {
+    tauri::async_runtime::spawn_blocking(get_system_overview_blocking)
+        .await
+        .map_err(|e| format!("Falha interna ao coletar visão geral: {}", e))?
 }
 
 #[tauri::command]

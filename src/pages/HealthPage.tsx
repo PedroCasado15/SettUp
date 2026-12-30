@@ -236,11 +236,22 @@ export function HealthPage({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onFlushDns}
-              disabled={flushingDns}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-zinc-100 hover:border-[#e5a93c]/40 disabled:opacity-50 cursor-pointer"
+              disabled={flushingDns || !isAdmin}
+              title={
+                !isAdmin
+                  ? "No Windows 11, limpar o cache DNS exige privilégios de Administrador."
+                  : "Executa ipconfig /flushdns"
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-zinc-100 hover:border-[#e5a93c]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-[#e5a93c] ${flushingDns ? "animate-spin" : ""}`} />
-              <span>{flushingDns ? "Limpando..." : "Limpar Cache DNS"}</span>
+              <span>
+                {flushingDns
+                  ? "Limpando..."
+                  : !isAdmin
+                    ? "Limpar Cache DNS (Admin)"
+                    : "Limpar Cache DNS"}
+              </span>
             </button>
             <button
               onClick={onTestDns}

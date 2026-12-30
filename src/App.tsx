@@ -1,15 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Titlebar } from "./components/Titlebar";
 import { Sidebar, type TabId } from "./components/Sidebar";
 import { ToastContainer, type ToastItem, type ToastKind } from "./components/Toast";
+import { CommandPalette } from "./components/CommandPalette";
+import { OnboardingModal } from "./components/OnboardingModal";
 import { DashboardPage } from "./pages/DashboardPage";
 import { CleanerPage } from "./pages/CleanerPage";
 import { StartupPage } from "./pages/StartupPage";
 import { TweaksPage } from "./pages/TweaksPage";
+import {
+  PersonalizationPage,
+  type PersonalizationSubTab,
+} from "./pages/PersonalizationPage";
+import { WallpaperPage, type WallpaperSubTab } from "./pages/WallpaperPage";
 import { AppsPage } from "./pages/AppsPage";
 import { HealthPage } from "./pages/HealthPage";
 import { AutomationPage } from "./pages/AutomationPage";
 import { SafetyPage } from "./pages/SafetyPage";
+import {
+  applyAppTheme,
+  loadSavedTheme,
+  type AppThemeId,
+} from "./lib/themes";
 import {
   api,
   type AutomationConfig,
@@ -20,14 +33,31 @@ import {
   type CommandOutputResult,
   type DiskXrayResult,
   type DnsLatencyResult,
+  type GalleryDownloadRequest,
   type HistoryEntry,
+  type HubLiveState,
+  type HubToolItem,
+  type MondSettings,
   type OldFileScanRequest,
   type OldFileScanResult,
+  type PersonalizationItem,
+  type PersonalizationState,
   type PowerPlan,
+  type RainmeterActivePackVars,
+  type RainmeterCatalogState,
+  type RainmeterControlState,
+  type RainmeterInstalledConfig,
+  type RainmeterSkinVar,
   type StartupItem,
   type SystemOverview,
   type TrashFilesReport,
   type TweakItem,
+  type WallpaperConfig,
+  type WallpaperPlaybackState,
+  type WallpaperStatus,
+  type WindhawkCatalogState,
+  type WindhawkControlState,
+  type WindhawkModSettingEntry,
   type WingetListResult,
   type WingetUpgradeResult,
 } from "./lib/tauri";
@@ -110,16 +140,122 @@ export default function App() {
   );
   const autoRunTriggered = useRef(false);
 
+  const [personalization, setPersonalization] =
+    useState<PersonalizationState | null>(null);
+  const [personalizationSubTab, setPersonalizationSubTab] =
+    useState<PersonalizationSubTab>("windows");
+  const [busyPersonalizationId, setBusyPersonalizationId] = useState<
+    string | null
+  >(null);
+  const [restoringPersonalization, setRestoringPersonalization] = useState(false);
+  const [restartingExplorer, setRestartingExplorer] = useState(false);
+  const [pendingExplorerRestart, setPendingExplorerRestart] = useState(false);
+
+  const [hubTools, setHubTools] = useState<HubToolItem[] | null>(null);
+  const [hubLiveControls, setHubLiveControls] = useState<HubLiveState | null>(
+    null,
+  );
+  const [loadingHub, setLoadingHub] = useState(false);
+  const [busyHubId, setBusyHubId] = useState<string | null>(null);
+  const [busyHubLiveId, setBusyHubLiveId] = useState<string | null>(null);
+
+  const [rainmeterState, setRainmeterState] =
+    useState<RainmeterCatalogState | null>(null);
+  const [rainmeterControl, setRainmeterControl] =
+    useState<RainmeterControlState | null>(null);
+  const [rainmeterPackVars, setRainmeterPackVars] = useState<
+    RainmeterActivePackVars[]
+  >([]);
+  const [loadingRainmeter, setLoadingRainmeter] = useState(false);
+  const [busyRainmeterId, setBusyRainmeterId] = useState<string | null>(null);
+  const [busyRainmeterConfig, setBusyRainmeterConfig] = useState<string | null>(
+    null,
+  );
+  const [savingMond, setSavingMond] = useState(false);
+  const [savingPackVars, setSavingPackVars] = useState<string | null>(null);
+  const [translatingMond, setTranslatingMond] = useState(false);
+
+  const [windhawkState, setWindhawkState] =
+    useState<WindhawkCatalogState | null>(null);
+  const [windhawkControl, setWindhawkControl] =
+    useState<WindhawkControlState | null>(null);
+  const [loadingWindhawk, setLoadingWindhawk] = useState(false);
+  const [busyWindhawkId, setBusyWindhawkId] = useState<string | null>(null);
+  const [busyWindhawkModId, setBusyWindhawkModId] = useState<string | null>(
+    null,
+  );
+  const [savingWindhawkSettings, setSavingWindhawkSettings] = useState<
+    string | null
+  >(null);
+
+  const [wallpaperStatus, setWallpaperStatus] =
+    useState<WallpaperStatus | null>(null);
+  const [wallpaperSubTab, setWallpaperSubTab] =
+    useState<WallpaperSubTab>("engine");
+  const [savingWallpaper, setSavingWallpaper] = useState(false);
+  const [pickingWallpaper, setPickingWallpaper] = useState(false);
+
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem("settup_onboarding_seen_v1") !== "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const closeOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+    try {
+      window.localStorage.setItem("settup_onboarding_seen_v1", "1");
+    } catch {
+      // ignora erro de storage
+    }
+  }, []);
+
+  const [appTheme, setAppTheme] = useState<AppThemeId>(() => loadSavedTheme());
+
+  useEffect(() => {
+    applyAppTheme(appTheme);
+  }, [appTheme]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(1);
 
-  const pushToast = useCallback((kind: ToastKind, message: string) => {
-    const id = toastSeq.current++;
-    setToasts((prev) => [...prev.slice(-3), { id, kind, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
-  }, []);
+  const pushToast = useCallback(
+    (
+      kind: ToastKind,
+      message: string,
+      options?: { actionLabel?: string; onAction?: () => void },
+    ) => {
+      const id = toastSeq.current++;
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        {
+          id,
+          kind,
+          message,
+          actionLabel: options?.actionLabel,
+          onAction: options?.onAction,
+        },
+      ]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, options?.actionLabel ? 6500 : 4500);
+    },
+    [],
+  );
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -195,13 +331,189 @@ export default function App() {
     }
   }, []);
 
+  const loadPersonalization = useCallback(async () => {
+    try {
+      const st = await api.getPersonalizationState();
+      setPersonalization(st);
+    } catch {
+      // Silencioso na inicialização
+    }
+  }, []);
+
+  const loadHub = useCallback(async () => {
+    setLoadingHub(true);
+    try {
+      const [tools, live] = await Promise.all([
+        api.listCustomizationHub(),
+        api.getHubLiveControls(),
+      ]);
+      setHubTools(tools);
+      setHubLiveControls(live);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setLoadingHub(false);
+    }
+  }, [pushToast]);
+
+  const loadHubLiveOnly = useCallback(async () => {
+    try {
+      const live = await api.getHubLiveControls();
+      setHubLiveControls(live);
+    } catch {
+      // silencioso no refresh de foco
+    }
+  }, []);
+
+  const loadRainmeter = useCallback(async () => {
+    setLoadingRainmeter(true);
+    try {
+      const [cat, ctrl, vars] = await Promise.all([
+        api.listRainmeterSkins(),
+        api.getRainmeterControlState(),
+        api.getActiveRainmeterPackVars(),
+      ]);
+      setRainmeterState(cat);
+      setRainmeterControl(ctrl);
+      setRainmeterPackVars(vars);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setLoadingRainmeter(false);
+    }
+  }, [pushToast]);
+
+  const loadWindhawk = useCallback(async () => {
+    setLoadingWindhawk(true);
+    try {
+      const [res, ctrl] = await Promise.all([
+        api.listWindhawkMods(),
+        api.getWindhawkControlState(),
+      ]);
+      setWindhawkState(res);
+      setWindhawkControl(ctrl);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setLoadingWindhawk(false);
+    }
+  }, [pushToast]);
+
+  const loadWallpaper = useCallback(async () => {
+    try {
+      const st = await api.getWallpaperStatus();
+      setWallpaperStatus(st);
+    } catch {
+      // Silencioso na inicialização
+    }
+  }, []);
+
+  const revertLatestHistoryEntry = useCallback(async () => {
+    try {
+      const entries = await api.getHistory();
+      setHistory(entries);
+      const latest = entries.find((e) => e.reversible);
+      if (!latest) {
+        pushToast("info", "Nenhuma ação reversível recente encontrada.");
+        return;
+      }
+      const msg = await api.revertHistoryEntry(latest.id);
+      await Promise.all([
+        loadHistory(),
+        loadTweaksAndPower(),
+        loadStartup(),
+        loadPersonalization(),
+      ]);
+      pushToast("success", msg);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  }, [loadHistory, loadTweaksAndPower, loadStartup, loadPersonalization, pushToast]);
+
   useEffect(() => {
     void loadOverview();
     void loadStartup();
     void loadTweaksAndPower();
     void loadHistory();
     void loadAutomation();
-  }, [loadOverview, loadStartup, loadTweaksAndPower, loadHistory, loadAutomation]);
+    void loadPersonalization();
+    void loadWallpaper();
+  }, [
+    loadOverview,
+    loadStartup,
+    loadTweaksAndPower,
+    loadHistory,
+    loadAutomation,
+    loadPersonalization,
+    loadWallpaper,
+  ]);
+
+  useEffect(() => {
+    const unlistenPromise = listen<WallpaperPlaybackState>(
+      "settup://wallpaper-playback",
+      (ev) => {
+        setWallpaperStatus((prev) =>
+          prev ? { ...prev, playback: ev.payload } : prev,
+        );
+      },
+    );
+    return () => {
+      void unlistenPromise.then((u) => u());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "personalization") return;
+    if (personalizationSubTab === "hub" && hubTools === null && !loadingHub) {
+      void loadHub();
+    } else if (
+      personalizationSubTab === "rainmeter" &&
+      rainmeterState === null &&
+      !loadingRainmeter
+    ) {
+      void loadRainmeter();
+    } else if (
+      personalizationSubTab === "windhawk" &&
+      windhawkState === null &&
+      !loadingWindhawk
+    ) {
+      void loadWindhawk();
+    }
+  }, [
+    activeTab,
+    personalizationSubTab,
+    hubTools,
+    loadingHub,
+    loadHub,
+    rainmeterState,
+    loadingRainmeter,
+    loadRainmeter,
+    windhawkState,
+    loadingWindhawk,
+    loadWindhawk,
+  ]);
+
+  // Auto-sincroniza apps e mods quando o usuário volta para a janela do SettUp
+  useEffect(() => {
+    if (activeTab !== "personalization") return;
+    const onFocus = () => {
+      if (personalizationSubTab === "windhawk") {
+        void loadWindhawk();
+      } else if (personalizationSubTab === "rainmeter") {
+        void loadRainmeter();
+      } else if (personalizationSubTab === "hub") {
+        void loadHubLiveOnly();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [
+    activeTab,
+    personalizationSubTab,
+    loadWindhawk,
+    loadRainmeter,
+    loadHubLiveOnly,
+  ]);
 
   useEffect(() => {
     if (autoRunTriggered.current) return;
@@ -361,6 +673,10 @@ export default function App() {
       pushToast(
         "success",
         `${updated.name} ${updated.enabled ? "ativado" : "desativado"} na inicialização.`,
+        {
+          actionLabel: "Desfazer",
+          onAction: () => void revertLatestHistoryEntry(),
+        },
       );
     } catch (err) {
       pushToast("error", errorMessage(err));
@@ -399,6 +715,10 @@ export default function App() {
         `${updated.title}: ${updated.optimized ? "Otimizado" : "Padrão"}.${
           updated.requires_reboot ? " Reinicie o PC para aplicar totalmente." : ""
         }`,
+        {
+          actionLabel: "Desfazer",
+          onAction: () => void revertLatestHistoryEntry(),
+        },
       );
     } catch (err) {
       pushToast("error", errorMessage(err));
@@ -536,6 +856,472 @@ export default function App() {
     }
   };
 
+  const handleTogglePersonalization = async (
+    item: PersonalizationItem,
+    enabled: boolean,
+  ) => {
+    setBusyPersonalizationId(item.id);
+    try {
+      const updated = await api.applyPersonalizationItem(item.id, enabled);
+      setPersonalization((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((curr) =>
+                curr.id === updated.id ? updated : curr,
+              ),
+            }
+          : prev,
+      );
+      await loadHistory();
+      if (updated.requires_explorer_restart) {
+        setPendingExplorerRestart(true);
+      }
+      pushToast(
+        "success",
+        `${updated.title}: ${updated.enabled ? "Ativado" : "Padrão"}.${
+          updated.requires_explorer_restart
+            ? " Clique em 'Reiniciar Explorer' para aplicar."
+            : ""
+        }`,
+        {
+          actionLabel: "Desfazer",
+          onAction: () => void revertLatestHistoryEntry(),
+        },
+      );
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyPersonalizationId(null);
+    }
+  };
+
+  const handleSelectAccent = async (hex: string) => {
+    try {
+      const updated = await api.setWindowsAccentColor(hex);
+      setPersonalization(updated);
+      await loadHistory();
+      pushToast(
+        "success",
+        `Cor de destaque alterada para ${hex.toUpperCase()}. Reinicie o Explorer se quiser ver imediatamente na barra.`,
+      );
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleRestorePersonalization = async () => {
+    setRestoringPersonalization(true);
+    try {
+      const updated = await api.restoreAllPersonalization();
+      setPersonalization(updated);
+      await loadHistory();
+      pushToast("success", "Personalização do Windows restaurada para o padrão.");
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setRestoringPersonalization(false);
+    }
+  };
+
+  const handleRestartExplorer = async () => {
+    setRestartingExplorer(true);
+    try {
+      const msg = await api.restartExplorer();
+      setPendingExplorerRestart(false);
+      pushToast("success", msg);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setRestartingExplorer(false);
+    }
+  };
+
+  const handleInstallHubTool = async (id: string) => {
+    setBusyHubId(id);
+    try {
+      const res = await api.installHubTool(id);
+      if (res.success) {
+        setHubTools((prev) =>
+          prev
+            ? prev.map((t) =>
+                t.id.toLowerCase() === id.toLowerCase()
+                  ? { ...t, installed: true }
+                  : t,
+              )
+            : prev,
+        );
+      }
+      await loadHistory();
+      if (id.toLowerCase() === "rainmeter.rainmeter") {
+        void loadRainmeter();
+      } else if (id.toLowerCase() === "ramensoftware.windhawk") {
+        void loadWindhawk();
+      }
+      pushToast(res.success ? "success" : "error", res.message);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubId(null);
+    }
+  };
+
+  const handleUninstallHubTool = async (id: string) => {
+    setBusyHubId(id);
+    try {
+      const res = await api.uninstallHubTool(id);
+      if (res.success) {
+        setHubTools((prev) =>
+          prev
+            ? prev.map((t) =>
+                t.id.toLowerCase() === id.toLowerCase()
+                  ? { ...t, installed: false }
+                  : t,
+              )
+            : prev,
+        );
+      }
+      await loadHistory();
+      if (id.toLowerCase() === "rainmeter.rainmeter") {
+        void loadRainmeter();
+      } else if (id.toLowerCase() === "ramensoftware.windhawk") {
+        void loadWindhawk();
+      }
+      pushToast(res.success ? "success" : "error", res.message);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubId(null);
+    }
+  };
+
+  const handleInstallRainmeterSkin = async (id: string) => {
+    setBusyRainmeterId(id);
+    try {
+      const msg = await api.installRainmeterSkin(id);
+      await loadHistory();
+      pushToast("info", msg);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyRainmeterId(null);
+    }
+  };
+
+  const handleTranslateMond = async () => {
+    setTranslatingMond(true);
+    try {
+      const msg = await api.translateMondPtBr();
+      await Promise.all([loadRainmeter(), loadHistory()]);
+      pushToast("success", msg);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setTranslatingMond(false);
+    }
+  };
+
+  const handleLaunchRainmeter = async () => {
+    try {
+      const msg = await api.launchRainmeter();
+      pushToast("info", msg);
+      window.setTimeout(() => void loadRainmeter(), 700);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleToggleRainmeterConfig = async (
+    cfg: RainmeterInstalledConfig,
+    active: boolean,
+  ) => {
+    setBusyRainmeterConfig(cfg.config_name);
+    try {
+      const next = await api.toggleRainmeterSkinConfig(
+        cfg.config_name,
+        cfg.ini_file,
+        active,
+      );
+      setRainmeterControl(next);
+      const vars = await api.getActiveRainmeterPackVars();
+      setRainmeterPackVars(vars);
+      pushToast(
+        "success",
+        `${cfg.pack} (${cfg.label}): ${active ? "Ativado" : "Desativado"}.`,
+      );
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyRainmeterConfig(null);
+    }
+  };
+
+  const handleSaveRainmeterPackVars = async (
+    pack: string,
+    filePath: string,
+    updates: RainmeterSkinVar[],
+  ) => {
+    setSavingPackVars(pack);
+    try {
+      const next = await api.saveRainmeterPackVars(pack, filePath, updates);
+      setRainmeterPackVars(next);
+      await loadHistory();
+      pushToast("success", `Variáveis da skin ${pack} aplicadas!`);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setSavingPackVars(null);
+    }
+  };
+
+  const handleSaveMondSettings = async (settings: MondSettings) => {
+    setSavingMond(true);
+    try {
+      const next = await api.saveMondSettings(settings);
+      setRainmeterControl(next);
+      await loadHistory();
+      pushToast("success", "Configurações do Mond aplicadas no Rainmeter!");
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setSavingMond(false);
+    }
+  };
+
+  const handleRunRainmeterBang = async (
+    action: "refresh" | "manage" | "quit",
+  ) => {
+    try {
+      const msg = await api.runRainmeterBang(action);
+      pushToast("info", msg);
+      window.setTimeout(() => void loadRainmeter(), 700);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleOpenWindhawkMod = async (id: string) => {
+    setBusyWindhawkId(id);
+    try {
+      const msg = await api.openWindhawkMod(id);
+      pushToast("info", msg);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyWindhawkId(null);
+    }
+  };
+
+  const handleLaunchWindhawk = async () => {
+    try {
+      const msg = await api.launchWindhawk();
+      pushToast("info", msg);
+      window.setTimeout(() => void loadWindhawk(), 800);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleToggleWindhawkMod = async (id: string, enabled: boolean) => {
+    setBusyWindhawkModId(id);
+    try {
+      const next = await api.toggleWindhawkMod(id, enabled);
+      setWindhawkControl(next);
+      await loadHistory();
+      pushToast(
+        "success",
+        `Mod ${id}: ${enabled ? "Ativado" : "Desativado"} no Windhawk.`,
+      );
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyWindhawkModId(null);
+    }
+  };
+
+  const handleSaveWindhawkModSettings = async (
+    id: string,
+    settings: WindhawkModSettingEntry[],
+  ) => {
+    setSavingWindhawkSettings(id);
+    try {
+      const next = await api.saveWindhawkModSettings(id, settings);
+      setWindhawkControl(next);
+      await loadHistory();
+      pushToast("success", `Configurações aplicadas em ${id}!`);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setSavingWindhawkSettings(null);
+    }
+  };
+
+  const handleRunWindhawkAction = async (
+    action: "open" | "restart_tray" | "safe_mode" | "exit",
+  ) => {
+    try {
+      const msg = await api.runWindhawkAction(action);
+      pushToast("info", msg);
+      window.setTimeout(() => void loadWindhawk(), 900);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleApplyTranslucentTb = async (
+    accent: string,
+    showLine: boolean,
+  ) => {
+    setBusyHubLiveId("CharlesMilette.TranslucentTB");
+    try {
+      const next = await api.applyTranslucentTbStyle(accent, showLine);
+      setHubLiveControls(next);
+      await loadHistory();
+      pushToast("success", `TranslucentTB alterado para ${accent}.`);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubLiveId(null);
+    }
+  };
+
+  const handleApplyNilesoftTheme = async (theme: string) => {
+    setBusyHubLiveId("Nilesoft.Shell");
+    try {
+      const next = await api.applyNilesoftTheme(theme);
+      setHubLiveControls(next);
+      await loadHistory();
+      pushToast(
+        "success",
+        isAdmin
+          ? `Tema do Nilesoft Shell alterado para ${theme}!`
+          : `Tema salvo (${theme}). Use Ctrl + Botão Direito para recarregar o menu.`,
+      );
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubLiveId(null);
+    }
+  };
+
+  const handleApplySeelenToggles = async (
+    fancyToolbar: boolean,
+    dockWeg: boolean,
+  ) => {
+    setBusyHubLiveId("Seelen.SeelenUI");
+    try {
+      const next = await api.applySeelenUiToggles(fancyToolbar, dockWeg);
+      setHubLiveControls(next);
+      await loadHistory();
+      pushToast("success", "Configurações do Seelen UI atualizadas.");
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubLiveId(null);
+    }
+  };
+
+  const handleRunHubAppAction = async (
+    appId: string,
+    action: "launch" | "open_config" | "open_styles" | "reload" | "quit",
+  ) => {
+    setBusyHubLiveId(appId);
+    try {
+      const msg = await api.runHubAppAction(appId, action);
+      pushToast("info", msg);
+      window.setTimeout(() => void loadHubLiveOnly(), 800);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setBusyHubLiveId(null);
+    }
+  };
+
+  const handleSaveWallpaper = async (cfg: WallpaperConfig) => {
+    setSavingWallpaper(true);
+    try {
+      const st = await api.saveWallpaperConfig(cfg);
+      setWallpaperStatus(st);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setSavingWallpaper(false);
+    }
+  };
+
+  const handleToggleWallpaperPause = async () => {
+    try {
+      const playback = await api.toggleWallpaperPause();
+      setWallpaperStatus((prev) => (prev ? { ...prev, playback } : prev));
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleStopWallpaper = async () => {
+    setSavingWallpaper(true);
+    try {
+      const st = await api.stopWallpaper();
+      setWallpaperStatus(st);
+      await loadHistory();
+      pushToast("info", "Papel de parede animado desativado (0 MB RAM).");
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setSavingWallpaper(false);
+    }
+  };
+
+  const handlePickWallpaperFile = async () => {
+    setPickingWallpaper(true);
+    try {
+      const picked = await api.pickWallpaperFile();
+      if (!picked || !wallpaperStatus) return;
+      const existing = wallpaperStatus.config.library.some(
+        (item) => item.path.toLowerCase() === picked.path.toLowerCase(),
+      );
+      const nextLib = existing
+        ? wallpaperStatus.config.library
+        : [picked, ...wallpaperStatus.config.library];
+      await handleSaveWallpaper({
+        ...wallpaperStatus.config,
+        enabled: true,
+        source_kind: picked.kind === "video" ? "video" : "image",
+        custom_path: picked.path,
+        library: nextLib,
+      });
+      pushToast("success", `Aplicado: ${picked.name}`);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    } finally {
+      setPickingWallpaper(false);
+    }
+  };
+
+  const handleDownloadGalleryItem = async (req: GalleryDownloadRequest) => {
+    try {
+      const res = await api.downloadGalleryWallpaper(req);
+      await Promise.all([loadWallpaper(), loadHistory()]);
+      pushToast("success", res.message);
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+      throw err;
+    }
+  };
+
+  const handleOpenWallpapersFolder = async () => {
+    try {
+      await api.openWallpapersFolder();
+    } catch (err) {
+      pushToast("error", errorMessage(err));
+    }
+  };
+
+  const handleSelectAppTheme = async (theme: AppThemeId) => {
+    setAppTheme(theme);
+    applyAppTheme(theme);
+  };
+
   const handleRunAutomationNow = async () => {
     setRunningAutomation(true);
     try {
@@ -629,7 +1415,12 @@ export default function App() {
     setRevertingId(id);
     try {
       const msg = await api.revertHistoryEntry(id);
-      await Promise.all([loadHistory(), loadTweaksAndPower(), loadStartup()]);
+      await Promise.all([
+        loadHistory(),
+        loadTweaksAndPower(),
+        loadStartup(),
+        loadPersonalization(),
+      ]);
       pushToast("success", msg);
     } catch (err) {
       pushToast("error", errorMessage(err));
@@ -654,7 +1445,12 @@ export default function App() {
     <div className="sett-shell flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-white/[0.1] text-zinc-100 shadow-2xl">
       <div className="sett-ambient-glow" aria-hidden="true" />
       <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
-        <Titlebar isAdmin={isAdmin} onRelaunchAdmin={() => void handleRelaunchAdmin()} />
+        <Titlebar
+          isAdmin={isAdmin}
+          onRelaunchAdmin={() => void handleRelaunchAdmin()}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenOnboarding={() => setOnboardingOpen(true)}
+        />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <Sidebar
@@ -662,6 +1458,7 @@ export default function App() {
             onSelect={setActiveTab}
             overview={overview}
             wingetUpdatesCount={wingetUpdatesCount}
+            wallpaperActive={Boolean(wallpaperStatus?.config.enabled)}
           />
 
           <main className="sett-scroll flex-1 overflow-y-auto p-6">
@@ -738,6 +1535,101 @@ export default function App() {
               />
             )}
 
+            {activeTab === "personalization" && (
+              <PersonalizationPage
+                subTab={personalizationSubTab}
+                onChangeSubTab={setPersonalizationSubTab}
+                isAdmin={isAdmin}
+                onRelaunchAdmin={() => void handleRelaunchAdmin()}
+                state={personalization}
+                busyId={busyPersonalizationId}
+                restoringAll={restoringPersonalization}
+                restartingExplorer={restartingExplorer}
+                pendingExplorerRestart={pendingExplorerRestart}
+                appTheme={appTheme}
+                hubTools={hubTools}
+                hubLiveControls={hubLiveControls}
+                loadingHub={loadingHub}
+                busyHubId={busyHubId}
+                busyHubLiveId={busyHubLiveId}
+                rainmeterState={rainmeterState}
+                rainmeterControl={rainmeterControl}
+                rainmeterPackVars={rainmeterPackVars}
+                loadingRainmeter={loadingRainmeter}
+                busyRainmeterId={busyRainmeterId}
+                busyRainmeterConfig={busyRainmeterConfig}
+                savingMond={savingMond}
+                savingPackVars={savingPackVars}
+                translatingMond={translatingMond}
+                windhawkState={windhawkState}
+                windhawkControl={windhawkControl}
+                loadingWindhawk={loadingWindhawk}
+                busyWindhawkId={busyWindhawkId}
+                busyWindhawkModId={busyWindhawkModId}
+                savingWindhawkSettings={savingWindhawkSettings}
+                onToggleItem={(item, en) =>
+                  void handleTogglePersonalization(item, en)
+                }
+                onSelectAccent={(hex) => void handleSelectAccent(hex)}
+                onRestoreAll={() => void handleRestorePersonalization()}
+                onRestartExplorer={() => void handleRestartExplorer()}
+                onSelectAppTheme={(t) => void handleSelectAppTheme(t)}
+                onRefreshHub={() => void loadHub()}
+                onInstallHubTool={(id) => void handleInstallHubTool(id)}
+                onUninstallHubTool={(id) => void handleUninstallHubTool(id)}
+                onApplyTranslucentTb={(acc, line) =>
+                  void handleApplyTranslucentTb(acc, line)
+                }
+                onApplyNilesoftTheme={(th) => void handleApplyNilesoftTheme(th)}
+                onApplySeelenToggles={(ft, weg) =>
+                  void handleApplySeelenToggles(ft, weg)
+                }
+                onRunHubAppAction={(appId, act) =>
+                  void handleRunHubAppAction(appId, act)
+                }
+                onRefreshRainmeter={() => void loadRainmeter()}
+                onInstallRainmeterSkin={(id) =>
+                  void handleInstallRainmeterSkin(id)
+                }
+                onTranslateMond={() => void handleTranslateMond()}
+                onLaunchRainmeter={() => void handleLaunchRainmeter()}
+                onToggleRainmeterConfig={(cfg, active) =>
+                  void handleToggleRainmeterConfig(cfg, active)
+                }
+                onSaveMondSettings={(s) => void handleSaveMondSettings(s)}
+                onSaveRainmeterPackVars={(pack, fp, upd) =>
+                  void handleSaveRainmeterPackVars(pack, fp, upd)
+                }
+                onRunRainmeterBang={(a) => void handleRunRainmeterBang(a)}
+                onRefreshWindhawk={() => void loadWindhawk()}
+                onOpenWindhawkMod={(id) => void handleOpenWindhawkMod(id)}
+                onLaunchWindhawk={() => void handleLaunchWindhawk()}
+                onToggleWindhawkMod={(id, en) =>
+                  void handleToggleWindhawkMod(id, en)
+                }
+                onSaveWindhawkModSettings={(id, settings) =>
+                  void handleSaveWindhawkModSettings(id, settings)
+                }
+                onRunWindhawkAction={(a) => void handleRunWindhawkAction(a)}
+              />
+            )}
+
+            {activeTab === "wallpaper" && (
+              <WallpaperPage
+                subTab={wallpaperSubTab}
+                onChangeSubTab={setWallpaperSubTab}
+                status={wallpaperStatus}
+                saving={savingWallpaper}
+                pickingFile={pickingWallpaper}
+                onSaveConfig={(cfg) => void handleSaveWallpaper(cfg)}
+                onTogglePause={() => void handleToggleWallpaperPause()}
+                onStop={() => void handleStopWallpaper()}
+                onPickFile={() => void handlePickWallpaperFile()}
+                onDownloadGalleryItem={handleDownloadGalleryItem}
+                onOpenWallpapersFolder={() => void handleOpenWallpapersFolder()}
+              />
+            )}
+
             {activeTab === "apps" && (
               <AppsPage
                 listResult={wingetList}
@@ -796,6 +1688,23 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={setActiveTab}
+        onOpenPersonalizationSubTab={setPersonalizationSubTab}
+        onRestartExplorer={() => void handleRestartExplorer()}
+        onCreateRestorePoint={() => void handleCreateRestorePoint()}
+        onScanCleanup={() => void handleScanCleanup()}
+        onOpenOnboarding={() => setOnboardingOpen(true)}
+        onToggleWallpaperPause={() => void handleToggleWallpaperPause()}
+        onOpenWallpaperSubTab={setWallpaperSubTab}
+        tweaks={tweaks}
+        personalizationItems={personalization?.items ?? []}
+      />
+
+      <OnboardingModal open={onboardingOpen} onClose={closeOnboarding} />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

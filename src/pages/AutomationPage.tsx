@@ -328,7 +328,7 @@ export function AutomationPage({
                   Limpar Cache DNS (ipconfig /flushdns)
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-400">
-                  Renova o cache de endereços de rede sem derrubar sua conexão.
+                  Renova o cache de endereços de rede sem derrubar sua conexão <span className="text-amber-200/85">(requer Admin no Windows 11)</span>.
                 </p>
               </div>
             </div>

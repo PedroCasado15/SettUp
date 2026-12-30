@@ -32,8 +32,9 @@ fn sanitize_description(input: Option<String>) -> String {
     }
 }
 
-#[tauri::command]
-pub fn create_restore_point(description: Option<String>) -> Result<RestorePointResult, String> {
+fn create_restore_point_blocking(
+    description: Option<String>,
+) -> Result<RestorePointResult, String> {
     if !crate::commands::system::check_is_admin() {
         return Err(
             "Para criar um Ponto de Restauração do Windows, reinicie o SettUp como Administrador."
@@ -104,6 +105,15 @@ pub fn create_restore_point(description: Option<String>) -> Result<RestorePointR
         let _ = desc;
         Err("Disponível apenas no Windows.".to_string())
     }
+}
+
+#[tauri::command]
+pub async fn create_restore_point(
+    description: Option<String>,
+) -> Result<RestorePointResult, String> {
+    tauri::async_runtime::spawn_blocking(move || create_restore_point_blocking(description))
+        .await
+        .map_err(|e| format!("Falha interna ao criar ponto de restauração: {}", e))?
 }
 
 #[tauri::command]
@@ -230,6 +240,37 @@ pub fn revert_history_entry(id: String) -> Result<String, String> {
                 None,
             );
             Ok("Perfil Recomendado desfeito com sucesso.".to_string())
+        }
+        "personalization" => {
+            let enabled = prev_val == "true";
+            let item = crate::commands::personalization::apply_personalization_internal(
+                target, enabled, false,
+            )?;
+            storage::mark_history_reverted(&id)?;
+            let _ = append_history(
+                "safety",
+                &format!("Revertido: {}", item.title),
+                if enabled { "Reativado" } else { "Restaurado para padrão" },
+                false,
+                None,
+                None,
+                None,
+            );
+            Ok(format!("Personalização '{}' revertida.", item.title))
+        }
+        "accent_color" => {
+            let _ = crate::commands::personalization::set_accent_internal(prev_val, false)?;
+            storage::mark_history_reverted(&id)?;
+            let _ = append_history(
+                "safety",
+                "Cor de destaque revertida",
+                &format!("Retornada para {}", prev_val.to_uppercase()),
+                false,
+                None,
+                None,
+                None,
+            );
+            Ok("Cor de destaque do Windows revertida.".to_string())
         }
         "power_plan" => {
             crate::commands::tweaks::set_power_plan_internal(prev_val, false)?;
